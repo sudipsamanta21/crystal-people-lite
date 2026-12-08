@@ -136,9 +136,11 @@ const Login = () => {
                     <p className="mt-2 text-xs text-gray-500">
                         Enter your registered employee email.
                     </p>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                        Employee password: 123456
+                    <p className="mt-2 text-xs text-black">
+                        Example: manager - manager@crystalpeople.com / password- 123456
+                    </p>
+                    <p className="mt-2 text-xs text-black">
+                       employee - aarav.sharma@crystalpeople.com / password- 123456
                     </p>
                 </div>
 

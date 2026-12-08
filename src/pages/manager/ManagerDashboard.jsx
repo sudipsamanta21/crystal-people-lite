@@ -330,6 +330,17 @@ const ManagerDashboard = () => {
                             Create New Review
                         </button>
 
+
+                        <button
+                        onClick={handleLogout}
+                            className="flex items-center gap-2 rounded-xl border border-red-200 bg-white px-6 py-6 text-sm font-semibold text-red-600 shadow-sm transition hover:bg-red-50 hover:shadow-md"
+                        >
+                        <LogOut size={18} />
+                          Logout
+                    </button>
+
+        
+
                     </div>
                 </div>
 
@@ -695,18 +706,7 @@ const ManagerDashboard = () => {
                     </p>
 
                 </div>
-                {/* Bottom Logout Section */}
-                    <div className="flex justify-end border-t border-slate-200 pt-6">
-
-                    <button
-                        onClick={handleLogout}
-                            className="flex items-center gap-2 rounded-xl border border-red-200 bg-white px-6 py-3 text-sm font-semibold text-red-600 shadow-sm transition hover:bg-red-50 hover:shadow-md"
-                    >
-                        <LogOut size={18} />
-                          Logout
-                    </button>
-
-                </div>
+               
 
             </div>
 
