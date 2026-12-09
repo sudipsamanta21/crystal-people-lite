@@ -13,7 +13,6 @@ Deno.serve(async (req: Request) => {
             headers: corsHeaders,
         });
     }
-
     try {
         if (req.method !== "POST") {
             return new Response(
@@ -31,13 +30,11 @@ Deno.serve(async (req: Request) => {
             );
         }
 
-        // Get Gemini API key from Supabase Secrets
+        
         const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-
         if (!GEMINI_API_KEY) {
             throw new Error("GEMINI_API_KEY is not configured in Supabase Secrets");
         }
-
         // Read request body
         const {
             employee_name,
@@ -73,7 +70,6 @@ Deno.serve(async (req: Request) => {
                 }
             );
         }
-
         const averageScore =
             (quality + attendance + teamwork) / 3;
 
@@ -145,7 +141,6 @@ Rules:
             "Gemini HTTP Status:",
             geminiResponse.status
         );
-
         console.log(
             "Gemini Response:",
             JSON.stringify(geminiData)
@@ -159,7 +154,6 @@ Rules:
         }
         // Check candidates
         const candidate = geminiData.candidates?.[0];
-
         if (!candidate) {
             const reason =
                 geminiData.promptFeedback?.blockReason ||

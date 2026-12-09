@@ -7,7 +7,6 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(() => {
         const savedUser = localStorage.getItem("crystal_user");
-
         try {
             return savedUser ? JSON.parse(savedUser) : null;
         } catch {
@@ -19,24 +18,18 @@ export const AuthProvider = ({ children }) => {
     const login = async (email, password) => {
         try {
             const normalizedEmail = email.trim().toLowerCase();
-
-          
             if (password !== "123456") {
                 return {
                     success: false,
                     message: "Invalid password",
                 };
             }
-
-        
             if (!isSupabaseConfigured || !supabase) {
                 return {
                     success: false,
                     message: "Supabase URL or Anon Key is missing.",
                 };
             }
-
-           
             const { data, error } = await supabase
                 .from("employees")
                 .select("id, name, email, role")
@@ -56,14 +49,11 @@ export const AuthProvider = ({ children }) => {
                 email: data.email,
                 role: data.role,
             };
-
             localStorage.setItem(
                 "crystal_user",
                 JSON.stringify(loggedInUser)
             );
-
             setUser(loggedInUser);
-
             return {
                 success: true,
                 user: loggedInUser,
@@ -71,19 +61,16 @@ export const AuthProvider = ({ children }) => {
 
         } catch (error) {
             console.error("Login error:", error);
-
             return {
                 success: false,
                 message: error.message || "Login failed",
             };
         }
     };
-
     const logout = () => {
         localStorage.removeItem("crystal_user");
         setUser(null);
     };
-
     return (
         <AuthContext.Provider value={{ user, login, logout }}>
             {children}
