@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -14,6 +13,9 @@ import {
     LayoutDashboard,
     LogOut,
     Plus,
+    Pencil,
+    UserPlus,
+    X,
     RefreshCw,
     Search,
     ShieldCheck,
@@ -41,6 +43,19 @@ const ManagerDashboard = () => {
     const [visibleEmployees, setVisibleEmployees] = useState(INITIAL_VISIBLE);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    // Employee modal states
+    const [showEmployeeModal, setShowEmployeeModal] = useState(false);
+    const [editingEmployee, setEditingEmployee] = useState(null);
+    const [savingEmployee, setSavingEmployee] = useState(false);
+    const [formError, setFormError] = useState("");
+    const [successMessage, setSuccessMessage] = useState("");
+
+    const [employeeForm, setEmployeeForm] = useState({
+        name: "",
+        email: "",
+        role: "Employee",
+    });
 
     const currentMonth = new Date().toISOString().slice(0, 7);
 
@@ -107,6 +122,121 @@ const ManagerDashboard = () => {
         });
     };
 
+    // Open Add Employee modal
+    const handleAddEmployee = () => {
+        setEditingEmployee(null);
+        setEmployeeForm({
+            name: "",
+            email: "",
+            role: "Employee",
+        });
+        setFormError("");
+        setSuccessMessage("");
+        setShowEmployeeModal(true);
+    };
+
+    // Open Update Employee modal
+    const handleEditEmployee = (employee) => {
+        setEditingEmployee(employee);
+        setEmployeeForm({
+            name: employee.name || "",
+            email: employee.email || "",
+            role: employee.role || "Employee",
+        });
+
+        setFormError("");
+        setSuccessMessage("");
+        setShowEmployeeModal(true);
+    };
+
+    // Close employee modal
+    const handleCloseEmployeeModal = () => {
+        if (savingEmployee) return;
+        setShowEmployeeModal(false);
+        setEditingEmployee(null);
+        setFormError("");
+    };
+
+    // Save employee
+    const handleEmployeeSubmit = async (event) => {
+        event.preventDefault();
+
+        if (!supabase) {
+            setFormError("Supabase is not configured.");
+            return;
+        }
+        const name = employeeForm.name.trim();
+        const email = employeeForm.email.trim().toLowerCase();
+        const role = employeeForm.role;
+        if (!name || !email) {
+            setFormError("Please enter employee name and email.");
+            return;
+        }
+        setSavingEmployee(true);
+        setFormError("");
+        try {
+            // Check duplicate email
+            const { data: existingEmployees, error: checkError } =
+                await supabase
+                    .from("employees")
+                    .select("id, email");
+
+            if (checkError) {
+                throw checkError;
+            }
+            const duplicate = (existingEmployees || []).find(
+                (employee) =>
+                    employee.email?.trim().toLowerCase() === email &&
+                    employee.id !== editingEmployee?.id
+            );
+            if (duplicate) {
+                throw new Error(
+                    "An employee with this email already exists."
+                );
+            }
+            const employeeData = {
+                name,
+                email,
+                role,
+            };
+            let result;
+            if (editingEmployee) {
+                // Update employee
+                result = await supabase
+                    .from("employees")
+                    .update(employeeData)
+                    .eq("id", editingEmployee.id);
+            } else {
+                // Add employee
+                result = await supabase
+                    .from("employees")
+                    .insert([employeeData]);
+            }
+            if (result.error) {
+                throw result.error;
+            }
+            setShowEmployeeModal(false);
+            setEditingEmployee(null);
+            setEmployeeForm({
+                name: "",
+                email: "",
+                role: "Employee",
+            });
+            setSuccessMessage(
+                editingEmployee
+                    ? "Employee updated successfully."
+                    : "New employee added successfully."
+            );
+            await fetchDashboardData();
+        } catch (err) {
+            console.error("Employee save error:", err);
+            setFormError(
+                err.message || "Unable to save employee."
+            );
+        } finally {
+            setSavingEmployee(false);
+        }
+    };
     // Exclude managers from employee list
     const employeeList = useMemo(() => {
         return employees.filter(
@@ -137,7 +267,6 @@ const ManagerDashboard = () => {
                 );
 
             const latestReview = employeeReviews[0];
-
             const score = latestReview
                 ? (
                     (
@@ -214,7 +343,6 @@ const ManagerDashboard = () => {
         );
 
         const totalRatings = employeeReviews.length * 3;
-
         const averageScore = totalRatings
             ? (totalScore / totalRatings).toFixed(1)
             : "0.0";
@@ -289,16 +417,12 @@ const ManagerDashboard = () => {
         switch (status) {
             case "Excellent":
                 return "bg-emerald-50 text-emerald-700";
-
             case "Good":
                 return "bg-blue-50 text-blue-700";
-
             case "Average":
                 return "bg-amber-50 text-amber-700";
-
             case "Needs Improvement":
                 return "bg-red-50 text-red-700";
-
             default:
                 return "bg-slate-100 text-slate-600";
         }
@@ -350,16 +474,13 @@ const ManagerDashboard = () => {
     return (
         <div className="min-h-screen bg-[#f8fafc] text-slate-800">
             <div className="flex min-h-screen">
-
                 {/* Sidebar */}
                 <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-6 lg:flex lg:flex-col">
-
                     {/* Logo */}
                     <div className="mb-12 flex items-center gap-3">
                         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-200">
                             <Activity size={23} />
                         </div>
-
                         <div>
                             <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
                                 Crystal People
@@ -369,14 +490,11 @@ const ManagerDashboard = () => {
                             </p>
                         </div>
                     </div>
-
                     <p className="mb-4 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
                         Workspace
                     </p>
-
                     {/* Navigation */}
                     <nav className="space-y-2">
-
                         <button
                             onClick={handleDashboard}
                             className="flex w-full items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 text-left font-semibold text-indigo-700"
@@ -384,7 +502,6 @@ const ManagerDashboard = () => {
                             <LayoutDashboard size={19} />
                             Dashboard
                         </button>
-
                         <button
                             onClick={handleEmployeeList}
                             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-500 transition hover:bg-slate-50 hover:text-indigo-600"
@@ -392,7 +509,6 @@ const ManagerDashboard = () => {
                             <Users size={19} />
                             Employee List
                         </button>
-
                         <Link
                             to="/manager/review"
                             className="flex items-center gap-3 rounded-xl px-4 py-3 text-slate-500 transition hover:bg-slate-50 hover:text-indigo-600"
@@ -400,7 +516,6 @@ const ManagerDashboard = () => {
                             <Plus size={19} />
                             Create Review
                         </Link>
-
                     </nav>
 
                     {/* Sidebar Bottom */}
@@ -414,7 +529,6 @@ const ManagerDashboard = () => {
                             <h3 className="font-bold text-slate-800">
                                 Team Growth Matters
                             </h3>
-
                             <p className="mt-1 text-xs leading-5 text-slate-500">
                                 Monitor team performance and support employee growth.
                             </p>
@@ -451,7 +565,7 @@ const ManagerDashboard = () => {
 
                             <div className="hidden text-right sm:block">
                                 <p className="text-sm font-bold text-slate-800">
-                                    {user?.name || "Rahul Dey"}
+                                    {user?.name || "Manager"}
                                 </p>
 
                                 <p className="text-xs text-slate-400">
@@ -460,7 +574,7 @@ const ManagerDashboard = () => {
                             </div>
 
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">
-                                {user?.name?.charAt(0)?.toUpperCase() || "R"}
+                                {user?.name?.charAt(0)?.toUpperCase() || "M"}
                             </div>
 
                             <button
@@ -489,7 +603,7 @@ const ManagerDashboard = () => {
                                 </div>
 
                                 <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">
-                                    Welcome, {user?.name || "Rahul Dey"}!
+                                    Welcome, {user?.name || "Manager"}!
                                 </h1>
 
                                 <p className="mt-3 max-w-md text-sm leading-6 text-indigo-100 md:text-base">
@@ -547,7 +661,17 @@ const ManagerDashboard = () => {
                                 {error}
                             </div>
                         )}
-
+                        {successMessage && (
+                            <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">
+                                {successMessage}
+                                <button
+                                    onClick={() => setSuccessMessage("")}
+                                    className="ml-3 font-bold underline"
+                                >
+                                    Dismiss
+                                </button>
+                            </div>
+                        )}
                         {/* Loading */}
                         {loading ? (
                             <div className="flex min-h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white">
@@ -615,7 +739,6 @@ const ManagerDashboard = () => {
                                                 <CalendarDays size={22} />
                                             </div>
                                         </div>
-
                                         <div className="flex items-end justify-between">
                                             <h3 className="text-4xl font-extrabold text-slate-900">
                                                 {completionPercentage}%
@@ -669,9 +792,11 @@ const ManagerDashboard = () => {
                                         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">
                                             <Activity size={24} />
                                         </div>
+
                                         <h2 className="mt-5 text-lg font-bold">
                                             Performance Overview
                                         </h2>
+
                                         <p className="mt-2 text-sm leading-6 text-indigo-100">
                                             Your team has {employeePerformance.filter((employee) => employee.latestReview).length} employees with recorded reviews. The overall average performance score is {stats.averageScore}/5.
                                         </p>
@@ -681,30 +806,46 @@ const ManagerDashboard = () => {
                                                 <p className="text-xs text-indigo-200">
                                                     Top Performers
                                                 </p>
+
                                                 <p className="mt-1 text-2xl font-extrabold">
                                                     {stats.topPerformers}
                                                 </p>
                                             </div>
+
                                             <div className="rounded-xl bg-white/15 p-3">
                                                 <Star size={23} />
                                             </div>
                                         </div>
                                     </div>
                                 </section>
+
                                 {/* Employee Performance Table */}
                                 <section
                                     id="employee-list"
                                     className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
                                 >
-                                    <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-6 sm:flex-row sm:items-center">
-                                        <div>
-                                            <h2 className="text-lg font-bold text-slate-900">
-                                                Employee Performance
-                                            </h2>
 
-                                            <p className="mt-1 text-sm text-slate-400">
-                                                Latest review performance of your team
-                                            </p>
+                                    <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-6">
+
+                                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+
+                                            <div>
+                                                <h2 className="text-lg font-bold text-slate-900">
+                                                    Employee Performance
+                                                </h2>
+
+                                                <p className="mt-1 text-sm text-slate-400">
+                                                    Latest review performance of your team
+                                                </p>
+                                            </div>
+
+                                            <button
+                                                onClick={handleAddEmployee}
+                                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                                            >
+                                                <UserPlus size={17} />
+                                                Add New Employee
+                                            </button>
                                         </div>
 
                                         {/* Search */}
@@ -713,6 +854,7 @@ const ManagerDashboard = () => {
                                                 size={17}
                                                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                                             />
+
                                             <input
                                                 type="text"
                                                 value={search}
@@ -726,7 +868,7 @@ const ManagerDashboard = () => {
                                         </div>
                                     </div>
                                     <div className="overflow-x-auto">
-                                        <table className="w-full min-w-[750px] text-left">
+                                        <table className="w-full min-w-[900px] text-left">
                                             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                                                 <tr>
                                                     <th className="px-6 py-4 font-semibold">
@@ -742,7 +884,7 @@ const ManagerDashboard = () => {
                                                         Status
                                                     </th>
                                                     <th className="px-6 py-4 text-right font-semibold">
-                                                        Action
+                                                        Actions
                                                     </th>
                                                 </tr>
                                             </thead>
@@ -801,15 +943,27 @@ const ManagerDashboard = () => {
                                                             </span>
                                                         </td>
 
-                                                        {/* Action */}
-                                                        <td className="px-6 py-4 text-right">
-                                                            <button
-                                                                onClick={() => handleViewReviews(employee)}
-                                                                className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                                                            >
-                                                                <Eye size={16} />
-                                                                View Reviews
-                                                            </button>
+                                                        {/* Actions */}
+                                                        <td className="px-6 py-4">
+                                                            <div className="flex items-center justify-end gap-2">
+
+                                                                <button
+                                                                    onClick={() => handleEditEmployee(employee)}
+                                                                    className="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
+                                                                >
+                                                                    <Pencil size={16} />
+                                                                    Edit
+                                                                </button>
+
+                                                                <button
+                                                                    onClick={() => handleViewReviews(employee)}
+                                                                    className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                                                                >
+                                                                    <Eye size={16} />
+                                                                    View Reviews
+                                                                </button>
+
+                                                            </div>
                                                         </td>
 
                                                     </tr>
@@ -826,17 +980,20 @@ const ManagerDashboard = () => {
                                                                 className="mx-auto text-slate-300"
                                                                 size={38}
                                                             />
+
                                                             <h3 className="mt-3 font-bold text-slate-700">
                                                                 No employees found
                                                             </h3>
+
                                                             <p className="mt-1 text-sm text-slate-400">
                                                                 {employeeList.length === 0
-                                                                    ? "Add employees in Supabase to get started."
+                                                                    ? "Add employees to get started."
                                                                     : "Try searching with a different name or email."}
                                                             </p>
                                                         </td>
                                                     </tr>
                                                 )}
+
                                             </tbody>
                                         </table>
                                     </div>
@@ -878,19 +1035,23 @@ const ManagerDashboard = () => {
 
                                 {/* Quick Action */}
                                 <section className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 sm:flex-row">
+
                                     <div className="flex items-center gap-3">
                                         <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
                                             <Target size={22} />
                                         </div>
+
                                         <div>
                                             <h3 className="font-bold text-slate-800">
                                                 Support Team Growth
                                             </h3>
+
                                             <p className="text-xs text-slate-400">
                                                 Create monthly reviews and provide employee feedback.
                                             </p>
                                         </div>
                                     </div>
+
                                     <button
                                         onClick={() => navigate("/manager/review")}
                                         className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-600 sm:w-auto"
@@ -899,7 +1060,9 @@ const ManagerDashboard = () => {
                                         Create New Review
                                         <ChevronRight size={17} />
                                     </button>
+
                                 </section>
+
                             </>
                         )}
 
@@ -907,9 +1070,166 @@ const ManagerDashboard = () => {
                         <footer className="pb-3 text-center text-xs text-slate-400">
                             © {new Date().getFullYear()} Crystal People. Manager Performance Portal.
                         </footer>
+
                     </div>
                 </main>
             </div>
+
+            {/* Add / Update Employee Modal */}
+            {showEmployeeModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+
+                        {/* Modal Header */}
+                        <div className="mb-5 flex items-center justify-between">
+
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-900">
+                                    {editingEmployee
+                                        ? "Update Employee"
+                                        : "Add New Employee"}
+                                </h2>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Enter employee details below.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={handleCloseEmployeeModal}
+                                disabled={savingEmployee}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 disabled:opacity-50"
+                            >
+                                <X size={20} />
+                            </button>
+
+                        </div>
+
+                        {/* Employee Form */}
+                        <form
+                            onSubmit={handleEmployeeSubmit}
+                            className="space-y-4"
+                        >
+
+                            {/* Name */}
+                            <div>
+                                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                    Full Name
+                                </label>
+
+                                <input
+                                    type="text"
+                                    required
+                                    maxLength={100}
+                                    value={employeeForm.name}
+                                    onChange={(event) =>
+                                        setEmployeeForm({
+                                            ...employeeForm,
+                                            name: event.target.value,
+                                        })
+                                    }
+                                    placeholder="Enter employee name"
+                                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                />
+                            </div>
+
+                            {/* Email */}
+                            <div>
+                                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                    Email Address
+                                </label>
+
+                                <input
+                                    type="email"
+                                    required
+                                    value={employeeForm.email}
+                                    onChange={(event) =>
+                                        setEmployeeForm({
+                                            ...employeeForm,
+                                            email: event.target.value,
+                                        })
+                                    }
+                                    placeholder="employee@example.com"
+                                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                />
+                            </div>
+
+                            {/* Role */}
+                            <div>
+                                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                    Role
+                                </label>
+
+                                <select
+                                    value={employeeForm.role}
+                                    onChange={(event) =>
+                                        setEmployeeForm({
+                                            ...employeeForm,
+                                            role: event.target.value,
+                                        })
+                                    }
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                >
+                                    <option value="Employee">
+                                        Employee
+                                    </option>
+
+                                    <option value="Manager">
+                                        Manager
+                                    </option>
+                                </select>
+                            </div>
+
+                            {/* Error */}
+                            {formError && (
+                                <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+                                    {formError}
+                                </div>
+                            )}
+
+                            {/* Buttons */}
+                            <div className="flex justify-end gap-3 pt-3">
+
+                                <button
+                                    type="button"
+                                    onClick={handleCloseEmployeeModal}
+                                    disabled={savingEmployee}
+                                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={savingEmployee}
+                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {savingEmployee ? (
+                                        <>
+                                            <RefreshCw
+                                                size={16}
+                                                className="animate-spin"
+                                            />
+                                            Saving...
+                                        </>
+                                    ) : (
+                                        <>
+                                            {editingEmployee
+                                                ? "Update Employee"
+                                                : "Add Employee"}
+                                        </>
+                                    )}
+                                </button>
+
+                            </div>
+
+                        </form>
+                    </div>
+                </div>
+            )}
+
         </div>
     );
 };
